@@ -1,7 +1,13 @@
 mod puzzle {
     use rschess::{Board, Color, Fen, Move};
-    use serde_json::Value;
     use wasm_bindgen::prelude::*;
+
+    fn json_str<'a>(json: &'a str, key: &str) -> Option<&'a str> {
+        let mut rest = &json[json.find(&format!("\"{key}\""))?..];
+        rest = rest[rest.find(':')? + 1..].trim_start();
+        let rest = rest.strip_prefix('"')?;
+        Some(&rest[..rest.find('"')?])
+    }
 
     fn parse_moves_string(moves_str: &str) -> Option<Vec<rschess::Move>> {
         let mut in_parenthesis = false;
@@ -50,19 +56,12 @@ mod puzzle {
     #[wasm_bindgen]
     impl Puzzle {
         pub fn from_json(json: &str) -> Option<Puzzle> {
-            let json: Value = serde_json::from_str(json).ok()?;
-            let board = json["tacticInfo"]["startPosition"]
-                .as_str()
-                .and_then(|fen_str| Fen::try_from(fen_str).ok())
-                .map(|fen| Board::from_fen(fen))?;
-            let initial_position = json["tacticInfo"]["position"]
-                .as_str()
-                .and_then(|fen_str| Fen::try_from(fen_str).ok())?;
-            let solution_str = json["tacticInfo"]["moves"].as_str()?;
-            let solution = parse_moves_string(solution_str)?;
-            let first_move = json["tacticInfo"]["prevmove"]
-                .as_str()
-                .and_then(|move_str| Move::from_uci(move_str).ok())?;
+            let board = Fen::try_from(json_str(json, "startPosition")?)
+                .ok()
+                .map(Board::from_fen)?;
+            let initial_position = Fen::try_from(json_str(json, "position")?).ok()?;
+            let solution = parse_moves_string(json_str(json, "moves")?)?;
+            let first_move = Move::from_uci(json_str(json, "prevmove")?).ok()?;
             Some(Puzzle {
                 board: board,
                 solution: solution,

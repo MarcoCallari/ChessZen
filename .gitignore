@@ -1,1 +1,4 @@
 /target
+res/*
+.commandcode
+*.py
